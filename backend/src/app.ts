@@ -1,7 +1,9 @@
 import { pool } from './config/database.js';
-import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import express from 'express';
 import cors from 'cors';
+
+import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
+import { productsRoutes } from './modules/products/products.routes.js';
 
 const app = express();
 
@@ -9,6 +11,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 app.use('/api/inventory', inventoryRoutes);
+app.use('/api/products', productsRoutes);
 
 // rota de verificação
 app.get('/health', (_req, res) => {
