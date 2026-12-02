@@ -5,13 +5,14 @@ import type { PoolClient } from 'pg';
 export interface CreateOrderItemInput {
   productId: string;
   quantity: number;
+  observations?: string | null;
 }
 
 export interface CreateOrderInput {
   origin: 'totem' | 'counter';
   serviceType: 'counter' | 'table';
   tableId?: string | null;
-  createdBy: string;
+  createdBy: string | null;
   items: CreateOrderItemInput[];
 }
 
@@ -128,9 +129,10 @@ export async function insertOrder(input: CreateOrderInput) {
           product_id,
           product_name,
           quantity,
-          unit_price
+          unit_price,
+          observations
         )
-        VALUES ($1, $2, $3, $4, $5)
+        VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING *`,
         [
           order.id,
@@ -138,6 +140,7 @@ export async function insertOrder(input: CreateOrderInput) {
           product.name,
           item.quantity,
           product.price,
+          item.observations?.trim() || null,
         ],
       );
 
@@ -290,6 +293,7 @@ export interface AddOrderItemInput {
   orderId: string;
   productId: string;
   quantity: number;
+  observations?: string | null;
 }
 
 export async function insertOrderItem(input: AddOrderItemInput) {
@@ -357,9 +361,10 @@ export async function insertOrderItem(input: AddOrderItemInput) {
         product_id,
         product_name,
         quantity,
-        unit_price
+        unit_price,
+        observations
       )
-      VALUES ($1, $2, $3, $4, $5)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING *`,
       [
         input.orderId,
@@ -367,6 +372,7 @@ export async function insertOrderItem(input: AddOrderItemInput) {
         product.name,
         input.quantity,
         product.price,
+        input.observations?.trim() || null,
       ],
     );
 

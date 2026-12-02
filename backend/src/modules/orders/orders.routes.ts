@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+  postOrderItemController,
   cancelOrderController,
   deactivateTableController,
   getOrderController,
@@ -45,6 +46,12 @@ router.post(
   '/',
   authorizeRoles(...permissions.orders.create),
   postOrderController,
+);
+
+router.post(
+  '/:id/items',
+  authorizeRoles(...permissions.orders.create),
+  postOrderItemController,
 );
 
 router.get(

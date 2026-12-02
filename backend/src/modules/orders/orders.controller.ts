@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import {
+  addItemToOrder,
   cancelOrderById,
   createOrder,
   createTable,
@@ -129,6 +130,43 @@ export async function cancelOrderController(
     });
 
     return res.status(200).json(order);
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function postTotemOrderController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const order = await createOrder({
+      origin: 'totem',
+      serviceType: req.body.serviceType,
+      tableId: req.body.tableId,
+      createdBy: null,
+      items: req.body.items,
+    });
+
+    return res.status(201).json(order);
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function postOrderItemController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const item = await addItemToOrder({
+      orderId: req.params.id as string,
+      productId: req.body.productId,
+      quantity: req.body.quantity,
+      observations: req.body.observations,
+    });
+
+    return res.status(201).json(item);
   } catch (error) {
     return handleError(error, res);
   }

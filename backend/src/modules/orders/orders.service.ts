@@ -44,7 +44,7 @@ export async function createOrder(input: CreateOrderInput) {
     );
   }
 
-  if (!input.createdBy) {
+  if (input.origin === 'counter' && !input.createdBy) {
     throw new InventoryError('Funcionário responsável não informado.', 400);
   }
 
@@ -54,8 +54,6 @@ export async function createOrder(input: CreateOrderInput) {
       400,
     );
   }
-
-  const productIds = new Set<string>();
 
   for (const item of input.items) {
     if (!item.productId) {
@@ -72,14 +70,23 @@ export async function createOrder(input: CreateOrderInput) {
       );
     }
 
-    if (productIds.has(item.productId)) {
+    if (
+      item.observations !== undefined &&
+      item.observations !== null &&
+      typeof item.observations !== 'string'
+    ) {
       throw new InventoryError(
-        'Não adicione o mesmo produto em linhas separadas.',
+        'A observação do item deve ser um texto.',
         400,
       );
     }
 
-    productIds.add(item.productId);
+    if (item.observations && item.observations.length > 500) {
+      throw new InventoryError(
+        'A observação do item deve ter no máximo 500 caracteres.',
+        400,
+      );
+    }
   }
 
   try {
@@ -173,6 +180,7 @@ export async function addItemToOrder(input: {
   orderId: string;
   productId: string;
   quantity: number;
+  observations?: string | null;
 }) {
   if (!input.orderId || !input.productId) {
     throw new InventoryError(
@@ -184,6 +192,24 @@ export async function addItemToOrder(input: {
   if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
     throw new InventoryError(
       'A quantidade deve ser um número inteiro positivo.',
+      400,
+    );
+  }
+
+  if (
+    input.observations !== undefined &&
+    input.observations !== null &&
+    typeof input.observations !== 'string'
+  ) {
+    throw new InventoryError(
+      'A observação do item deve ser um texto.',
+      400,
+    );
+  }
+
+  if (input.observations && input.observations.length > 500) {
+    throw new InventoryError(
+      'A observação do item deve ter no máximo 500 caracteres.',
       400,
     );
   }

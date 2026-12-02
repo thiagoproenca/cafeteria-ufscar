@@ -14,8 +14,17 @@ function OrdersList() {
   const [products, setProducts] = useState<Product[]>([]);
   const [tables, setTables] = useState<Table[]>([]);
 
+  interface CartItem {
+    productId: string;
+    quantity: number;
+    observations: string;
+  }
+
+  const [cart, setCart] = useState<CartItem[]>([]);
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState(1);
+  const [observations, setObservations] = useState('');
+  
   const [serviceType, setServiceType] = useState<'counter' | 'table'>('counter');
   const [tableId, setTableId] = useState('');
 
@@ -34,6 +43,43 @@ function OrdersList() {
     setOrders(ordersData);
     setProducts(productsData.filter((product) => product.is_active));
     setTables(tablesData.filter((table) => table.is_active));
+  }
+
+  function handleAddToCart() {
+    if (!productId || quantity <= 0) return;
+
+    setCart((currentCart) => {
+      const existingItem = currentCart.find(
+        (item) =>
+          item.productId === productId &&
+          item.observations === observations.trim(),
+      );
+
+      if (existingItem) {
+        return currentCart.map((item) =>
+          item.productId === productId && item.observations === observations.trim()
+            ? {
+                ...item,
+                quantity: item.quantity + quantity,
+                observations: observations.trim(),
+              }
+            : item,
+        );
+      }
+
+      return [
+        ...currentCart,
+        {
+          productId,
+          quantity,
+          observations: observations.trim(),
+        },
+      ];
+    });
+
+    setProductId('');
+    setQuantity(1);
+    setObservations('');
   }
 
   useEffect(() => {
@@ -55,12 +101,18 @@ function OrdersList() {
         origin: 'counter',
         serviceType,
         tableId: serviceType === 'table' ? tableId : null,
-        items: [{ productId, quantity }],
+        items: cart.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+          observations: item.observations,
+        })),
       });
 
       setMessage('Pedido criado com sucesso!');
+      setCart([]);
       setProductId('');
       setQuantity(1);
+      setObservations('');
       setServiceType('counter');
       setTableId('');
 
@@ -87,7 +139,6 @@ function OrdersList() {
             id="order-product"
             value={productId}
             onChange={(event) => setProductId(event.target.value)}
-            required
           >
             <option value="">Selecione um produto</option>
             {products.map((product) => (
@@ -110,6 +161,80 @@ function OrdersList() {
             required
           />
         </div>
+
+        <div>
+        <label htmlFor="order-observations">Observações do item</label>
+        <textarea
+          id="order-observations"
+          value={observations}
+          onChange={(event) => setObservations(event.target.value)}
+          maxLength={500}
+          placeholder="Ex.: sem açúcar, leite vegetal..."
+        />
+      </div>
+
+      <button
+        type="button"
+        onClick={handleAddToCart}
+        disabled={!productId || quantity <= 0}
+      >
+        Adicionar ao carrinho
+      </button>
+
+      {cart.length > 0 && (
+        <div>
+          <h3>Carrinho</h3>
+
+          <ul>
+            {cart.map((item, index) => {
+              const product = products.find(
+                (product) => product.id === item.productId,
+              );
+
+              return (
+                <li key={`${item.productId}-${index}`}>
+                  <strong>{product?.name || 'Produto'}</strong>
+                  {' — '}
+                  Quantidade: {item.quantity}
+                  {' — '}
+                  R$ {(Number(product?.price || 0) * item.quantity)
+                    .toFixed(2)
+                    .replace('.', ',')}
+
+                  {item.observations && (
+                    <p>Observações: {item.observations}</p>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCart((currentCart) =>
+                        currentCart.filter((_, i) => i !== index),
+                      )
+                    }
+                  >
+                    Remover
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+
+          <strong>
+            Total: R${' '}
+            {cart
+              .reduce((total, item) => {
+                const product = products.find(
+                  (product) => product.id === item.productId,
+                );
+
+                return total + Number(product?.price || 0) * item.quantity;
+              }, 0)
+              .toFixed(2)
+              .replace('.', ',')}
+          </strong>
+        </div>
+      )}
 
         <div>
           <label htmlFor="service-type">Tipo de atendimento</label>
@@ -142,7 +267,7 @@ function OrdersList() {
           </div>
         )}
 
-        <button type="submit" disabled={saving || !productId}>
+        <button type="submit" disabled={saving || cart.length === 0}>
           {saving ? 'Criando...' : 'Criar pedido'}
         </button>
       </form>
@@ -172,5 +297,6 @@ function OrdersList() {
     </section>
   );
 }
+
 
 export default OrdersList;

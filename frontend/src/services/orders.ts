@@ -11,6 +11,7 @@ export type OrderStatus =
 export interface OrderItemInput {
   productId: string;
   quantity: number;
+  observations?: string;
 }
 
 export interface CreateOrderInput {
@@ -49,6 +50,7 @@ export interface OrderItem {
     unitCode: string;
     quantityPerUnit: number | string;
   }[];
+  observations: string | null;
 }
 
 export interface OrderDetails extends Order {
@@ -127,16 +129,39 @@ export async function createOrder(
   });
 }
 
+export async function createTotemOrder(
+  input: Omit<CreateOrderInput, 'origin'>,
+): Promise<{ order: Order; items: OrderItem[] }> {
+  const response = await fetch(`${API_URL}/api/totem/orders`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(input),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      data.error || data.message || 'Erro ao criar pedido no Totem.',
+    );
+  }
+
+  return data as { order: Order; items: OrderItem[] };
+}
+
 // Gerenciamento de itens
 
 export async function addOrderItem(
   orderId: string,
   productId: string,
   quantity: number,
+  observations?: string,
 ): Promise<OrderItem> {
   return request(`/api/orders/${orderId}/items`, {
     method: 'POST',
-    body: { productId, quantity },
+    body: { productId, quantity, observations },
   });
 }
 
