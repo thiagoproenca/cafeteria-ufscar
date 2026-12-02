@@ -7,6 +7,8 @@ import { productsRoutes } from './modules/products/products.routes.js';
 import { employeesRoutes } from './modules/employees/employees.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
 import { usersRoutes } from './modules/employees/users.routes.js';
+import { ordersRoutes } from './modules/orders/orders.routes.js';
+import { orderItemsRoutes } from './modules/orders/order-items.routes.js';
 
 const app = express();
 
@@ -20,6 +22,8 @@ app.use('/api/products', productsRoutes);
 app.use('/api/employees', employeesRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', usersRoutes);
+app.use('/api/orders', ordersRoutes);
+app.use('/api/orders', orderItemsRoutes);
 
 // rota de verificação
 app.get('/health', (_req, res) => {
