@@ -4,14 +4,20 @@ import cors from 'cors';
 
 import { inventoryRoutes } from './modules/inventory/inventory.routes.js';
 import { productsRoutes } from './modules/products/products.routes.js';
+import { employeesRoutes } from './modules/employees/employees.routes.js';
+import { authRoutes } from './modules/auth/auth.routes.js';
 
 const app = express();
 
 // middlewares globais
 app.use(cors());
 app.use(express.json());
+
+// rotas
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/products', productsRoutes);
+app.use('/api/employees', employeesRoutes);
+app.use('/api/auth', authRoutes);
 
 // rota de verificação
 app.get('/health', (_req, res) => {
