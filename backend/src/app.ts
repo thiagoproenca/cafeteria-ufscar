@@ -9,7 +9,7 @@ import { authRoutes } from './modules/auth/auth.routes.js';
 import { usersRoutes } from './modules/employees/users.routes.js';
 import { ordersRoutes } from './modules/orders/orders.routes.js';
 import { orderItemsRoutes } from './modules/orders/order-items.routes.js';
-import { paymentsRoutes } from './modules/payment/payments.routes.js';
+import { paymentsRoutes } from './modules/payments/payments.routes.js';
 
 const app = express();
 
