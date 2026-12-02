@@ -409,11 +409,19 @@ export async function updateOrderStatus(input: {
   orderId: string;
   newStatus: OrderStatus;
   role: 'admin' | 'attendant' | 'kitchen';
+  userId: string;
 }) {
   if (!input.orderId) {
     throw new InventoryError(
       'Identificador do pedido não informado.',
       400,
+    );
+  }
+
+  if (input.newStatus === 'completed') {
+    throw new InventoryError(
+      'A conclusão do pedido depende da confirmação do pagamento integral.',
+      409,
     );
   }
 
@@ -439,6 +447,7 @@ export async function updateOrderStatus(input: {
     return await transitionOrderStatus(
       input.orderId,
       input.newStatus,
+      input.userId,
     );
   } catch (error) {
     if (error instanceof Error) {

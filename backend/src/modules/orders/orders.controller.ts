@@ -105,6 +105,7 @@ export async function updateOrderStatusController(
   try {
     const order = await updateOrderStatus({
       orderId: req.params.id as string,
+      userId: req.user!.userId,
       newStatus: req.body.status,
       role: req.user!.role,
     });

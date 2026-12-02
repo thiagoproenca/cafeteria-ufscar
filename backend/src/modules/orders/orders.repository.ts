@@ -1,5 +1,7 @@
 import { pool } from '../../config/database.js';
 
+import type { PoolClient } from 'pg';
+
 export interface CreateOrderItemInput {
   productId: string;
   quantity: number;
@@ -595,16 +597,87 @@ export type OrderStatus =
   | 'ready'
   | 'completed';
 
+export async function completeOrderInTransaction(
+  client: PoolClient,
+  orderId: string,
+  createdBy: string,
+) {
+  const ingredientsResult = await client.query(
+    `SELECT
+       oii.ingredient_id,
+       SUM(oi.quantity * oii.quantity_per_unit) AS total_quantity
+     FROM order_items oi
+     JOIN order_item_ingredients oii
+       ON oii.order_item_id = oi.id
+     WHERE oi.order_id = $1
+       AND oi.is_cancelled = FALSE
+     GROUP BY oii.ingredient_id
+     ORDER BY oii.ingredient_id`,
+    [orderId],
+  );
+
+  if (ingredientsResult.rowCount === 0) {
+    throw new Error('ORDER_WITHOUT_ACTIVE_ITEMS');
+  }
+
+  for (const ingredient of ingredientsResult.rows) {
+    const updateResult = await client.query(
+      `UPDATE ingredients
+       SET current_quantity = current_quantity - $1::numeric,
+           updated_at = NOW()
+       WHERE id = $2
+         AND current_quantity >= $1::numeric
+       RETURNING id`,
+      [ingredient.total_quantity, ingredient.ingredient_id],
+    );
+
+    if (updateResult.rowCount === 0) {
+      throw new Error('INSUFFICIENT_STOCK');
+    }
+
+    await client.query(
+      `INSERT INTO stock_movements (
+        ingredient_id,
+        quantity_delta,
+        movement_type,
+        reason,
+        reference_type,
+        reference_id,
+        created_by
+      )
+      VALUES ($1, -$2::numeric, 'consumption', $3, 'order', $4, $5)`,
+      [
+        ingredient.ingredient_id,
+        ingredient.total_quantity,
+        'Consumo referente à conclusão do pedido.',
+        orderId,
+        createdBy,
+      ],
+    );
+  }
+
+  const updatedResult = await client.query(
+    `UPDATE orders
+     SET status = 'completed',
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING *`,
+    [orderId],
+  );
+
+  return updatedResult.rows[0];
+}
+
 export async function transitionOrderStatus(
   orderId: string,
   newStatus: OrderStatus,
+  createdBy: string,
 ) {
   const client = await pool.connect();
 
   try {
     await client.query('BEGIN');
 
-    // Bloqueia o pedido durante a transição.
     const orderResult = await client.query(
       `SELECT id, status
        FROM orders
@@ -629,60 +702,16 @@ export async function transitionOrderStatus(
       throw new Error('INVALID_ORDER_TRANSITION');
     }
 
-    // A baixa de estoque acontece somente na conclusão.
     if (newStatus === 'completed') {
-      const ingredientsResult = await client.query(
-        `SELECT
-           oii.ingredient_id,
-           SUM(oi.quantity * oii.quantity_per_unit) AS total_quantity
-         FROM order_items oi
-         JOIN order_item_ingredients oii
-           ON oii.order_item_id = oi.id
-         WHERE oi.order_id = $1
-           AND oi.is_cancelled = FALSE
-         GROUP BY oii.ingredient_id
-         ORDER BY oii.ingredient_id`,
-        [orderId],
+      const updatedOrder = await completeOrderInTransaction(
+        client,
+        orderId,
+        createdBy,
       );
 
-      if (ingredientsResult.rowCount === 0) {
-        throw new Error('ORDER_WITHOUT_ACTIVE_ITEMS');
-      }
+      await client.query('COMMIT');
 
-      // Atualiza cada ingrediente e registra seu consumo.
-      for (const ingredient of ingredientsResult.rows) {
-        const updateResult = await client.query(
-            `UPDATE ingredients
-            SET current_quantity = current_quantity - $1::numeric,
-                updated_at = NOW()
-            WHERE id = $2
-            AND current_quantity >= $1::numeric
-            RETURNING id`,
-          [ingredient.total_quantity, ingredient.ingredient_id],
-        );
-
-        if (updateResult.rowCount === 0) {
-          throw new Error('INSUFFICIENT_STOCK');
-        }
-
-        await client.query(
-          `INSERT INTO stock_movements (
-            ingredient_id,
-            quantity_delta,
-            movement_type,
-            reason,
-            reference_type,
-            reference_id
-          )
-          VALUES ($1, -$2::numeric, 'consumption', $3, 'order', $4)`,
-          [
-            ingredient.ingredient_id,
-            ingredient.total_quantity,
-            'Consumo referente à conclusão do pedido.',
-            orderId,
-          ],
-        );
-      }
+      return updatedOrder;
     }
 
     const updatedResult = await client.query(
