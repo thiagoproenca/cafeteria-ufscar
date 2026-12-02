@@ -704,3 +704,153 @@ export async function transitionOrderStatus(
     client.release();
   }
 }
+
+export interface CancelOrderInput {
+  orderId: string;
+  reason: string;
+  cancelledBy: string;
+  authorizedBy?: string;
+}
+
+export async function cancelOrder(input: CancelOrderInput) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Bloqueia o pedido durante todo o cancelamento.
+    const orderResult = await client.query(
+      `SELECT id, status
+       FROM orders
+       WHERE id = $1
+       FOR UPDATE`,
+      [input.orderId],
+    );
+
+    if (orderResult.rowCount === 0) {
+      throw new Error('ORDER_NOT_FOUND');
+    }
+
+    const order = orderResult.rows[0];
+
+    if (!['open', 'in_preparation'].includes(order.status)) {
+      throw new Error('ORDER_CANNOT_BE_CANCELLED');
+    }
+
+    if (
+      order.status === 'in_preparation' &&
+      !input.authorizedBy
+    ) {
+      throw new Error('ADMIN_AUTHORIZATION_REQUIRED');
+    }
+
+    // Busca todos os itens ainda ativos.
+    const itemsResult = await client.query(
+      `SELECT id, quantity
+       FROM order_items
+       WHERE order_id = $1
+         AND is_cancelled = FALSE
+       ORDER BY id
+       FOR UPDATE`,
+      [input.orderId],
+    );
+
+    if (itemsResult.rowCount === 0) {
+      throw new Error('ORDER_WITHOUT_ACTIVE_ITEMS');
+    }
+
+    // Durante a preparação, registra a perda dos ingredientes.
+    if (order.status === 'in_preparation') {
+      for (const item of itemsResult.rows) {
+        const ingredientsResult = await client.query(
+          `SELECT
+             ingredient_id,
+             quantity_per_unit
+           FROM order_item_ingredients
+           WHERE order_item_id = $1
+           ORDER BY ingredient_id`,
+          [item.id],
+        );
+
+        for (const ingredient of ingredientsResult.rows) {
+          const lossQuantity =
+            Number(ingredient.quantity_per_unit) *
+            Number(item.quantity);
+
+          const updateResult = await client.query(
+            `UPDATE ingredients
+             SET current_quantity = current_quantity - $1::numeric,
+                 updated_at = NOW()
+             WHERE id = $2
+               AND current_quantity >= $1::numeric
+             RETURNING id`,
+            [lossQuantity, ingredient.ingredient_id],
+          );
+
+          if (updateResult.rowCount === 0) {
+            throw new Error('INSUFFICIENT_STOCK_FOR_LOSS');
+          }
+
+          await client.query(
+            `INSERT INTO stock_movements (
+              ingredient_id,
+              quantity_delta,
+              movement_type,
+              reason,
+              reference_type,
+              reference_id
+            )
+            VALUES ($1, $2, 'loss', $3, 'order_item', $4)`,
+            [
+              ingredient.ingredient_id,
+              -lossQuantity,
+              input.reason,
+              item.id,
+            ],
+          );
+        }
+      }
+    }
+
+    // Cancela todos os itens ativos.
+    await client.query(
+      `UPDATE order_items
+       SET is_cancelled = TRUE,
+           cancellation_reason = $1,
+           cancelled_by = $2,
+           authorized_by = CASE
+             WHEN $5 = 'in_preparation' THEN $3::uuid
+             ELSE NULL::uuid
+           END,
+           cancelled_at = NOW()
+       WHERE order_id = $4
+         AND is_cancelled = FALSE`,
+      [
+        input.reason,
+        input.cancelledBy,
+        input.authorizedBy ?? null,
+        input.orderId,
+        order.status,
+      ],
+    );
+
+    // Atualiza o status do pedido.
+    const updatedResult = await client.query(
+      `UPDATE orders
+       SET status = 'cancelled',
+           updated_at = NOW()
+       WHERE id = $1
+       RETURNING *`,
+      [input.orderId],
+    );
+
+    await client.query('COMMIT');
+
+    return updatedResult.rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import {
+  cancelOrderById,
   createOrder,
   createTable,
   deactivateTableById,
@@ -105,6 +106,24 @@ export async function updateOrderStatusController(
     const order = await updateOrderStatus({
       orderId: req.params.id as string,
       newStatus: req.body.status,
+      role: req.user!.role,
+    });
+
+    return res.status(200).json(order);
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function cancelOrderController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const order = await cancelOrderById({
+      orderId: req.params.id as string,
+      reason: req.body.reason,
+      userId: req.user!.userId,
       role: req.user!.role,
     });
 

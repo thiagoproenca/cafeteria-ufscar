@@ -1,4 +1,5 @@
 import {
+  cancelOrder,
   cancelOrderItem,
   deactivateTable,
   findOrderById,
@@ -304,6 +305,83 @@ export async function cancelOrderItemById(input: {
         },
         ORDER_CANNOT_CANCEL_ITEM: {
           message: 'Não é possível cancelar itens neste status do pedido.',
+          status: 400,
+        },
+        ADMIN_AUTHORIZATION_REQUIRED: {
+          message: 'O cancelamento durante a preparação exige um administrador.',
+          status: 403,
+        },
+        INSUFFICIENT_STOCK_FOR_LOSS: {
+          message: 'Estoque insuficiente para registrar a perda dos ingredientes.',
+          status: 409,
+        },
+      };
+
+      const result = messages[error.message];
+
+      if (result) {
+        throw new InventoryError(result.message, result.status);
+      }
+    }
+
+    throw error;
+  }
+}
+
+export async function cancelOrderById(input: {
+  orderId: string;
+  reason: string;
+  userId: string;
+  role: 'admin' | 'attendant' | 'kitchen';
+}) {
+  if (!input.orderId) {
+    throw new InventoryError(
+      'Identificador do pedido não informado.',
+      400,
+    );
+  }
+
+  if (!input.reason || !input.reason.trim()) {
+    throw new InventoryError(
+      'A justificativa do cancelamento é obrigatória.',
+      400,
+    );
+  }
+
+  if (!input.userId) {
+    throw new InventoryError(
+      'Usuário responsável não identificado.',
+      401,
+    );
+  }
+
+  if (!['admin', 'attendant'].includes(input.role)) {
+    throw new InventoryError(
+      'Você não tem permissão para cancelar pedidos.',
+      403,
+    );
+  }
+
+  try {
+    return await cancelOrder({
+      orderId: input.orderId,
+      reason: input.reason.trim(),
+      cancelledBy: input.userId,
+      authorizedBy: input.role === 'admin' ? input.userId : undefined,
+    });
+  } catch (error) {
+    if (error instanceof Error) {
+      const messages: Record<string, { message: string; status: number }> = {
+        ORDER_NOT_FOUND: {
+          message: 'Pedido não encontrado.',
+          status: 404,
+        },
+        ORDER_CANNOT_BE_CANCELLED: {
+          message: 'Não é possível cancelar um pedido neste status.',
+          status: 409,
+        },
+        ORDER_WITHOUT_ACTIVE_ITEMS: {
+          message: 'O pedido não possui itens ativos para cancelar.',
           status: 400,
         },
         ADMIN_AUTHORIZATION_REQUIRED: {

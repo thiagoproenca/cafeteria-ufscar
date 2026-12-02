@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+  cancelOrderController,
   deactivateTableController,
   getOrderController,
   getOrdersController,
@@ -62,6 +63,12 @@ router.patch(
   '/:id/status',
   authorizeRoles('admin', 'attendant', 'kitchen'),
   updateOrderStatusController,
+);
+
+router.patch(
+  '/:id/cancel',
+  authorizeRoles('admin', 'attendant'),
+  cancelOrderController,
 );
 
 export { router as ordersRoutes };
