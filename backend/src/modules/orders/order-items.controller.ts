@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import {
   addItemToOrder,
   cancelOrderItemById,
+  updateOrderItemQuantity,
 } from './orders.service.js';
 
 import { InventoryError } from '../inventory/inventory.service.js';
@@ -48,6 +49,22 @@ export async function cancelOrderItemController(
       reason: req.body.reason,
       userId: req.user!.userId,
       role: req.user!.role,
+    });
+
+    return res.status(200).json(item);
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function patchOrderItemQuantityController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const item = await updateOrderItemQuantity({
+      itemId: req.params.id as string,
+      quantity: req.body.quantity,
     });
 
     return res.status(200).json(item);

@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   cancelOrderItemController,
+  patchOrderItemQuantityController,
   postOrderItemController,
 } from './order-items.controller.js';
 
@@ -17,6 +18,13 @@ router.post(
   '/:orderId/items',
   authorizeRoles('admin', 'attendant'),
   postOrderItemController,
+);
+
+// Atualizar quantidade de um item
+router.patch(
+  '/items/:id/quantity',
+  authorizeRoles('admin', 'attendant'),
+  patchOrderItemQuantityController,
 );
 
 // Cancelar uma linha integralmente

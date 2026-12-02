@@ -401,6 +401,64 @@ export async function insertOrderItem(input: AddOrderItemInput) {
   }
 }
 
+export interface UpdateOrderItemInput {
+  itemId: string;
+  quantity: number;
+}
+
+export async function updateOrderItem(input: UpdateOrderItemInput) {
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    // Localiza e bloqueia o item e seu pedido.
+    const itemResult = await client.query(
+      `SELECT
+         oi.id,
+         oi.is_cancelled,
+         o.id AS order_id,
+         o.status
+       FROM order_items oi
+       JOIN orders o ON o.id = oi.order_id
+       WHERE oi.id = $1
+       FOR UPDATE OF oi, o`,
+      [input.itemId],
+    );
+
+    if (itemResult.rowCount === 0) {
+      throw new Error('ORDER_ITEM_NOT_FOUND');
+    }
+
+    const item = itemResult.rows[0];
+
+    if (item.is_cancelled) {
+      throw new Error('ORDER_ITEM_ALREADY_CANCELLED');
+    }
+
+    if (item.status !== 'open') {
+      throw new Error('ORDER_NOT_OPEN');
+    }
+
+    const updateResult = await client.query(
+      `UPDATE order_items
+       SET quantity = $1
+       WHERE id = $2
+       RETURNING *`,
+      [input.quantity, input.itemId],
+    );
+
+    await client.query('COMMIT');
+
+    return updateResult.rows[0];
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export interface CancelOrderItemInput {
   itemId: string;
   reason: string;

@@ -8,6 +8,7 @@ import {
   insertOrderItem,
   insertTable,
   transitionOrderStatus,
+  updateOrderItem,
   type CreateOrderInput,
   type OrderStatus,
 } from './orders.repository.js';
@@ -203,6 +204,54 @@ export async function addItemToOrder(input: {
 
       if (message) {
         throw new InventoryError(message, 400);
+      }
+    }
+
+    throw error;
+  }
+}
+
+export async function updateOrderItemQuantity(input: {
+  itemId: string;
+  quantity: number;
+}) {
+  if (!input.itemId) {
+    throw new InventoryError(
+      'Identificador do item não informado.',
+      400,
+    );
+  }
+
+  if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
+    throw new InventoryError(
+      'A quantidade deve ser um número inteiro positivo.',
+      400,
+    );
+  }
+
+  try {
+    return await updateOrderItem(input);
+  } catch (error) {
+    if (error instanceof Error) {
+      const messages: Record<string, { message: string; status: number }> = {
+        ORDER_ITEM_NOT_FOUND: {
+          message: 'Item do pedido não encontrado.',
+          status: 404,
+        },
+        ORDER_ITEM_ALREADY_CANCELLED: {
+          message: 'Não é possível alterar um item cancelado.',
+          status: 409,
+        },
+        ORDER_NOT_OPEN: {
+          message: 'Só é possível alterar itens de pedidos em aberto.',
+          status: 409,
+        },
+      };
+
+      const result = messages[error.message];
+
+      if (result) {
+        throw new InventoryError(result.message, result.status);
       }
     }
 
