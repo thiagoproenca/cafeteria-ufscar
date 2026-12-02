@@ -1,6 +1,9 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { findUserByEmail } from './auth.repository.js';
+import {
+  findUserByEmail,
+  findUserById,
+} from './auth.repository.js';
 
 export class AuthError extends Error {
   constructor(message: string, public statusCode: number) {
@@ -66,5 +69,21 @@ export async function login(input: LoginInput) {
       email: user.email,
       role: user.role,
     },
+  };
+}
+
+export async function getCurrentUser(userId: string) {
+  const user = await findUserById(userId);
+
+  if (!user) {
+    throw new AuthError('Usuário não encontrado ou inativo.', 401);
+  }
+
+  return {
+    id: user.id,
+    employeeId: user.employee_id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
   };
 }

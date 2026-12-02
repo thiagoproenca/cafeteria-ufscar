@@ -30,3 +30,25 @@ export async function findUserByEmail(
 
   return result.rows[0] ?? null;
 }
+
+export async function findUserById(
+  userId: string,
+): Promise<AuthUser | null> {
+  const result = await pool.query<AuthUser>(
+    `SELECT
+       u.id,
+       u.employee_id,
+       e.name,
+       u.email,
+       u.password_hash,
+       u.role
+     FROM users u
+     INNER JOIN employees e ON e.id = u.employee_id
+     WHERE u.id = $1
+       AND u.is_active = TRUE
+       AND e.is_active = TRUE`,
+    [userId],
+  );
+
+  return result.rows[0] ?? null;
+}
