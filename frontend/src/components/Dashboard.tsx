@@ -1,5 +1,10 @@
 
 import type { AuthUser } from '../services/auth';
+import ProductsList from './ProductsLists';
+import InventoryList from './InventoryList';
+import OrdersList from './OrdersLists';
+import KitchenOrders from './KitchenOrders';
+import PaymentsList from './PaymentsLists';
 
 interface DashboardProps {
   user: AuthUser;
@@ -47,6 +52,22 @@ function Dashboard({ user, onLogout }: DashboardProps) {
             <li key={area}>{area}</li>
           ))}
         </ul>
+
+        {(user.role === 'admin' || user.role === 'attendant') && (
+          <ProductsList />
+        )}
+
+        {user.role === 'admin' && <InventoryList />}
+
+        {(user.role === 'admin' || user.role === 'attendant') && (
+          <OrdersList />
+        )}
+
+        {user.role === 'kitchen' && <KitchenOrders />}
+
+        {(user.role === 'admin' || user.role === 'attendant') && (
+          <PaymentsList />
+        )}
 
         <button onClick={onLogout}>Sair</button>
       </section>
