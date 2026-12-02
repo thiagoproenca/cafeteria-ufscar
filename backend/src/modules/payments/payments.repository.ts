@@ -9,47 +9,6 @@ export interface CreatePaymentInput {
   createdBy: string;
 }
 
-export async function insertPayment(input: CreatePaymentInput) {
-  const result = await pool.query(
-    `INSERT INTO payments (
-      order_id,
-      payment_method,
-      amount,
-      amount_received,
-      created_by
-    )
-    VALUES ($1, $2, $3, $4, $5)
-    RETURNING *`,
-    [
-      input.orderId,
-      input.paymentMethod,
-      input.amount,
-      input.amountReceived ?? null,
-      input.createdBy,
-    ],
-  );
-
-  return result.rows[0];
-}
-
-export async function updatePaymentStatus(
-  paymentId: string,
-  status: 'approved' | 'failed',
-  gatewayReference: string,
-) {
-  const result = await pool.query(
-    `UPDATE payments
-     SET status = $1,
-         gateway_reference = $2
-     WHERE id = $3
-       AND status = 'pending'
-     RETURNING *`,
-    [status, gatewayReference, paymentId],
-  );
-
-  return result.rows[0] ?? null;
-}
-
 export async function findPaymentsByOrder(orderId: string) {
   const result = await pool.query(
     `SELECT *
