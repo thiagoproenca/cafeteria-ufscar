@@ -97,3 +97,15 @@ export async function deactivateProduct(id: string) {
 
   return result.rowCount !== null && result.rowCount > 0;
 }
+
+export async function activateProduct(id: string) {
+  const result = await pool.query(
+    `UPDATE products
+     SET is_active = TRUE, updated_at = NOW()
+     WHERE id = $1 AND is_active = FALSE
+     RETURNING id`,
+    [id],
+  );
+
+  return result.rowCount !== null && result.rowCount > 0;
+}

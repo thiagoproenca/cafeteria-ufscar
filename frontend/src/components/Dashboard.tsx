@@ -5,6 +5,7 @@ import InventoryList from './InventoryList';
 import OrdersList from './OrdersLists';
 import KitchenOrders from './KitchenOrders';
 import PaymentsList from './PaymentsLists';
+import RecipesManager from './RecipesManager';
 
 interface DashboardProps {
   user: AuthUser;
@@ -56,6 +57,8 @@ function Dashboard({ user, onLogout }: DashboardProps) {
         {(user.role === 'admin' || user.role === 'attendant') && (
           <ProductsList />
         )}
+
+        {user.role === 'admin' && <RecipesManager />}
 
         {user.role === 'admin' && <InventoryList />}
 

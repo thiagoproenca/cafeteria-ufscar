@@ -1,4 +1,5 @@
 import {
+  activateProduct as activateProductRepository,
   deactivateProduct as deactivateProductRepository,
   findProductById,
   insertProduct,
@@ -132,4 +133,21 @@ export async function deactivateProduct(id: string) {
   }
 
   return { message: 'Produto desativado com sucesso.' };
+}
+
+export async function activateProduct(id: string) {
+  if (!id || typeof id !== 'string') {
+    throw new InventoryError('ID do produto inválido.', 400);
+  }
+
+  const activated = await activateProductRepository(id);
+
+  if (!activated) {
+    throw new InventoryError(
+      'Produto não encontrado ou já está ativo.',
+      404,
+    );
+  }
+
+  return { message: 'Produto reativado com sucesso.' };
 }

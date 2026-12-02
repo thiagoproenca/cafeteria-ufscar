@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
 import {
+  activateProduct,
   createProduct,
   deactivateProduct,
   editProduct,
@@ -129,4 +130,16 @@ function handleError(error: unknown, res: Response) {
   return res.status(500).json({
     message: 'Erro interno ao processar produto.',
   });
+}
+
+export async function activateProductController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const result = await activateProduct(req.params.id as string);
+    return res.status(200).json(result);
+  } catch (error) {
+    return handleError(error, res);
+  }
 }

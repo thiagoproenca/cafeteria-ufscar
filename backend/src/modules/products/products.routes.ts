@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+  activateProductController,
   deactivateProductController,
   getProductController,
   getProductsController,
@@ -54,6 +55,13 @@ router.patch(
   authenticateToken,
   authorizeRoles(...permissions.products.manage),
   deactivateProductController,
+);
+
+router.patch(
+  '/:id/activate',
+  authenticateToken,
+  authorizeRoles(...permissions.products.manage),
+  activateProductController,
 );
 
 // Consultas e gerenciamento de receitas
