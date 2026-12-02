@@ -10,18 +10,54 @@ import {
   postIngredientController,
 } from './ingredients.controller.js';
 
+import { authenticateToken } from '../../middlewares/auth.middleware.js';
+import { authorizeRoles } from '../../middlewares/authorize.middleware.js';
+import { permissions } from '../../shared/permissions.js';
+
 const router = Router();
 
 // Movimentações de estoque
-router.post('/movements', postStockMovement);
+router.post(
+  '/movements',
+  authenticateToken,
+  authorizeRoles(...permissions.inventory.manage),
+  postStockMovement,
+);
 
-// Cadastro de ingredientes
-router.get('/ingredients', getIngredientsController);
-router.get('/ingredients/:id', getIngredientController);
-router.post('/ingredients', postIngredientController);
-router.patch('/ingredients/:id', patchIngredientController);
+// Consulta de ingredientes
+router.get(
+  '/ingredients',
+  authenticateToken,
+  authorizeRoles(...permissions.ingredients.read),
+  getIngredientsController,
+);
+
+router.get(
+  '/ingredients/:id',
+  authenticateToken,
+  authorizeRoles(...permissions.ingredients.read),
+  getIngredientController,
+);
+
+// Gerenciamento de ingredientes
+router.post(
+  '/ingredients',
+  authenticateToken,
+  authorizeRoles(...permissions.ingredients.manage),
+  postIngredientController,
+);
+
+router.patch(
+  '/ingredients/:id',
+  authenticateToken,
+  authorizeRoles(...permissions.ingredients.manage),
+  patchIngredientController,
+);
+
 router.patch(
   '/ingredients/:id/deactivate',
+  authenticateToken,
+  authorizeRoles(...permissions.ingredients.manage),
   deactivateIngredientController,
 );
 
