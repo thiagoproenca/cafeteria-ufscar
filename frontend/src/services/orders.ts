@@ -1,5 +1,4 @@
-
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+import { http, API_URL } from './http';
 
 export type OrderStatus =
   | 'open'
@@ -79,24 +78,29 @@ async function request<T>(
     throw new Error('Sessão não encontrada.');
   }
 
-  const response = await fetch(`${API_URL}${path}`, {
-    method: options.method || 'GET',
-    headers: {
-      Authorization: `Bearer ${token}`,
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method: options.method || 'GET',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(options.body !== undefined
+          ? { 'Content-Type': 'application/json' }
+          : {}),
+      },
       ...(options.body !== undefined
-        ? { 'Content-Type': 'application/json' }
+        ? { body: JSON.stringify(options.body) }
         : {}),
-    },
-    ...(options.body !== undefined
-      ? { body: JSON.stringify(options.body) }
-      : {}),
-  });
+    });
+  } catch {
+    throw new Error(`Não foi possível conectar ao servidor (${API_URL}).`);
+  }
 
-  const data = await response.json();
+  const data = await response.json().catch(() => null);
 
   if (!response.ok) {
     throw new Error(
-      data.error || data.message || 'Erro ao comunicar com o servidor.',
+      data?.error || data?.message || 'Erro ao comunicar com o servidor.',
     );
   }
 
@@ -132,23 +136,11 @@ export async function createOrder(
 export async function createTotemOrder(
   input: Omit<CreateOrderInput, 'origin'>,
 ): Promise<{ order: Order; items: OrderItem[] }> {
-  const response = await fetch(`${API_URL}/api/totem/orders`, {
+  return http<{ order: Order; items: OrderItem[] }>('/api/totem/orders', {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(input),
+    body: { ...input, origin: 'totem' },
+    auth: false,
   });
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data.error || data.message || 'Erro ao criar pedido no Totem.',
-    );
-  }
-
-  return data as { order: Order; items: OrderItem[] };
 }
 
 // Gerenciamento de itens
