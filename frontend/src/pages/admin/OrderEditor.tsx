@@ -10,7 +10,16 @@ import {
 import { brl, errMsg, num } from '../../lib/format';
 import { whereLabel } from '../../hooks/orders';
 
-interface Draft { key: string; itemId?: string; productId: string; name: string; price: number; qty: number; original: number }
+interface Draft {
+  key: string;
+  itemId?: string;
+  productId: string;
+  name: string;
+  price: number;
+  qty: number;
+  original: number;
+  observations?: string | null;
+}
 
 /** Criação (sem `order`) e edição de pedido em aberto (REQ-OP-01). */
 export default function OrderEditor({ order, onClose, onSaved }: {
@@ -26,7 +35,7 @@ export default function OrderEditor({ order, onClose, onSaved }: {
   const [tableId, setTableId] = useState('');
   const [draft, setDraft] = useState<Draft[]>(() => (order?.items ?? []).filter((i) => !i.is_cancelled).map((i) => ({
     key: i.id, itemId: i.id, productId: i.product_id, name: i.product_name,
-    price: num(i.unit_price), qty: i.quantity, original: i.quantity,
+    price: num(i.unit_price), qty: i.quantity, original: i.quantity, observations: i.observations,
   })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -68,7 +77,7 @@ export default function OrderEditor({ order, onClose, onSaved }: {
         // Primeiro inclui e altera, depois cancela, para o pedido nunca ficar sem itens.
         try {
           for (const d of draft) {
-            if (d.itemId && d.qty > 0 && d.qty !== d.original) await updateOrderItemQuantity(d.itemId, d.qty);
+            if (d.itemId && d.qty > 0 && d.qty !== d.original) await updateOrderItemQuantity(order.id, d.itemId, d.qty, d.observations);
             if (!d.itemId && d.qty > 0) await addOrderItem(order.id, d.productId, d.qty);
           }
           for (const d of draft) {
