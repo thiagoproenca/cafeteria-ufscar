@@ -32,6 +32,7 @@ export async function postPaymentController(
       amount: req.body.amount,
       amountReceived: req.body.amountReceived,
       userId: req.user!.userId,
+      cardLast4: req.body.cardLast4,
     });
 
     return res.status(201).json(payment);

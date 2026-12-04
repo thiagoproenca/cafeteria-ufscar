@@ -7,6 +7,7 @@ export interface CreatePaymentInput {
   paymentMethod: PaymentMethod;
   amount: number;
   amountReceived?: number;
+  cardLast4?: string;
 }
 
 export interface Payment {
@@ -14,7 +15,9 @@ export interface Payment {
   order_id: string;
   payment_method: PaymentMethod;
   amount: number | string;
+  amount_received?: number | string | null;
   status: string;
+  gateway_reference?: string | null;
   created_at: string;
   [key: string]: unknown;
 }

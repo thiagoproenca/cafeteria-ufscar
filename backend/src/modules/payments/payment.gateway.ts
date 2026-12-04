@@ -5,11 +5,12 @@ export interface PaymentRequest {
   orderId: string;
   method: PaymentMethod;
   amount: number;
+  cardLast4?: string;
 }
 
 export interface PaymentResult {
   approved: boolean;
-  reference: string;
+  reference: string | null;
 }
 
 export interface IPaymentGateway {
@@ -22,9 +23,13 @@ export class MockPaymentGateway implements IPaymentGateway {
   async processPayment(
     payment: PaymentRequest,
   ): Promise<PaymentResult> {
+    const approved =
+      payment.method === 'pix' ||
+      (payment.method === 'card' && payment.cardLast4 !== '0000');
+
     return {
-      approved: true,
-      reference: `mock-${payment.paymentId}`,
+      approved,
+      reference: `NSU-${Date.now()}`,
     };
   }
 }

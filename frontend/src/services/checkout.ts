@@ -15,5 +15,13 @@ export const listPayments = (orderId: string) => http<PaymentRow[]>(`/api/paymen
 
 export const submitPayment = (
   orderId: string,
-  input: { paymentMethod: PaymentMethod; amount: number; amountReceived?: number },
-) => http<PaymentOutcome>(`/api/payments/orders/${orderId}`, { method: 'POST', body: input });
+  input: {
+    paymentMethod: PaymentMethod;
+    amount: number;
+    amountReceived?: number;
+    cardLast4?: string;
+  },
+) => http<PaymentOutcome>(`/api/payments/orders/${orderId}`, {
+  method: 'POST',
+  body: input,
+});

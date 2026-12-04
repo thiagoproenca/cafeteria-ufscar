@@ -26,7 +26,7 @@ export interface ProcessPaymentInput extends CreatePaymentInput {
     paymentId: string,
   ) => Promise<{
     approved: boolean;
-    reference: string;
+    reference: string | null;
   }>;
 }
 
@@ -113,7 +113,7 @@ export async function processPaymentTransaction(
     const payment = paymentResult.rows[0];
 
     // Processa pelo gateway (MockPaymentGateway neste projeto).
-    const gatewayResult = await input.processGateway(payment.id);
+    const gatewayResult = input.paymentMethod === 'cash' ? { approved: true, reference: null } : await input.processGateway(payment.id);
 
     const status = gatewayResult.approved ? 'approved' : 'failed';
 

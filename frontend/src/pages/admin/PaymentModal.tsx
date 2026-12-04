@@ -19,6 +19,7 @@ export default function PaymentModal({ order, onClose, onDone }: {
   const remaining = Math.max(0, round2(total - paid));
   const change = round2(approved.reduce((s, p) => s + Math.max(0, num(p.amount_received) - num(p.amount)), 0));
 
+  const [cardLast4, setCardLast4] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('pix');
   const [value, setValue] = useState(moneyInput(total));
   const [busy, setBusy] = useState(false);
@@ -40,12 +41,19 @@ export default function PaymentModal({ order, onClose, onDone }: {
     if (typed <= 0) return setError('Informe um valor maior que zero.');
     if (!isCash && typed > remaining) return setError(`O valor não pode passar do restante (${brl(remaining)}).`);
 
+    if (method === 'card' && !/^\d{4}$/.test(cardLast4)) {
+      return setError('Informe os quatro últimos dígitos do cartão.');
+    }
+
     const applied = isCash ? Math.min(typed, remaining) : typed;
     setBusy(true);
     try {
-      const out = await submitPayment(order.id, isCash
-        ? { paymentMethod: 'cash', amount: applied, amountReceived: typed }
-        : { paymentMethod: method, amount: applied });
+      const out = await submitPayment(order.id, {
+        paymentMethod: method,
+        amount: applied,
+        ...(isCash ? { amountReceived: typed } : {}),
+        ...(method === 'card' ? { cardLast4 } : {}),
+      });
       await payments.reload();
       if (out.payment.status === 'failed') {
         setError('Pagamento recusado. Tente outro método ou outro valor.');
@@ -98,6 +106,20 @@ export default function PaymentModal({ order, onClose, onDone }: {
               <span>{isCash ? 'Valor recebido (R$)' : 'Valor a cobrar (R$)'}</span>
               <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
             </label>
+            {method === 'card' && (
+              <label className="field">
+                <span>Quatro últimos dígitos do cartão</span>
+                <input
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={cardLast4}
+                  onChange={(e) =>
+                    setCardLast4(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  placeholder="Ex.: 4242"
+                />
+              </label>
+            )}
             {previewChange > 0 && <div className="ok">Troco: {brl(previewChange)}</div>}
             {error && <div className="err" role="alert">{error}</div>}
             <Button block disabled={busy || remaining === 0} onClick={pay}>

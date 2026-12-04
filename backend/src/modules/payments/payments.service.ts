@@ -18,6 +18,7 @@ export async function createPayment(input: {
   amount: number;
   amountReceived?: number;
   userId: string;
+  cardLast4?: string;
 }) {
   if (!input.orderId || !input.userId) {
     throw new InventoryError(
@@ -64,6 +65,26 @@ export async function createPayment(input: {
     );
   }
 
+  if (
+    input.paymentMethod === 'card' &&
+    (!input.cardLast4 || !/^\d{4}$/.test(input.cardLast4))
+  ) {
+    throw new InventoryError(
+      'Informe os quatro últimos dígitos do cartão.',
+      400,
+    );
+  }
+
+  if (
+    input.paymentMethod !== 'card' &&
+    input.cardLast4 !== undefined
+  ) {
+    throw new InventoryError(
+      'Os dados do cartão só devem ser informados para pagamentos com cartão.',
+      400,
+    );
+  }
+
   try {
     return await processPaymentTransaction({
       orderId: input.orderId,
@@ -78,6 +99,7 @@ export async function createPayment(input: {
           orderId: input.orderId,
           method: input.paymentMethod,
           amount: input.amount,
+          cardLast4: input.cardLast4,
         });
       },
     });
