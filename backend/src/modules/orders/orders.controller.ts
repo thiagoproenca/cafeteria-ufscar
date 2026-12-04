@@ -10,6 +10,7 @@ import {
   getOrders,
   getTables,
   updateOrderStatus,
+  updateOrderItemQuantity,
 } from './orders.service.js';
 
 import { InventoryError } from '../inventory/inventory.service.js';
@@ -167,6 +168,23 @@ export async function postOrderItemController(
     });
 
     return res.status(201).json(item);
+  } catch (error) {
+    return handleError(error, res);
+  }
+}
+
+export async function putOrderItemController(
+  req: Request,
+  res: Response,
+) {
+  try {
+    const item = await updateOrderItemQuantity({
+      itemId: req.params.itemId as string,
+      quantity: req.body.quantity,
+      observations: req.body.observations,
+    });
+
+    return res.status(200).json(item);
   } catch (error) {
     return handleError(error, res);
   }

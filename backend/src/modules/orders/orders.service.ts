@@ -241,6 +241,7 @@ export async function addItemToOrder(input: {
 export async function updateOrderItemQuantity(input: {
   itemId: string;
   quantity: number;
+  observations?: string | null;
 }) {
   if (!input.itemId) {
     throw new InventoryError(
@@ -252,6 +253,24 @@ export async function updateOrderItemQuantity(input: {
   if (!Number.isInteger(input.quantity) || input.quantity <= 0) {
     throw new InventoryError(
       'A quantidade deve ser um número inteiro positivo.',
+      400,
+    );
+  }
+
+  if (
+    input.observations !== undefined &&
+    input.observations !== null &&
+    typeof input.observations !== 'string'
+  ) {
+    throw new InventoryError(
+      'A observação do item deve ser um texto.',
+      400,
+    );
+  }
+
+  if (input.observations && input.observations.length > 500) {
+    throw new InventoryError(
+      'A observação do item deve ter no máximo 500 caracteres.',
       400,
     );
   }

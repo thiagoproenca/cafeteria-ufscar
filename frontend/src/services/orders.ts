@@ -166,12 +166,14 @@ export async function addOrderItem(
 }
 
 export async function updateOrderItemQuantity(
+  orderId: string,
   itemId: string,
   quantity: number,
+  observations?: string | null,
 ): Promise<OrderItem> {
-  return request(`/api/orders/items/${itemId}/quantity`, {
-    method: 'PATCH',
-    body: { quantity },
+  return request(`/api/orders/${orderId}/items/${itemId}`, {
+    method: 'PUT',
+    body: { quantity, observations },
   });
 }
 

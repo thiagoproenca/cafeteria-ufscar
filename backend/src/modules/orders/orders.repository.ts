@@ -412,6 +412,7 @@ export async function insertOrderItem(input: AddOrderItemInput) {
 export interface UpdateOrderItemInput {
   itemId: string;
   quantity: number;
+  observations?: string | null;
 }
 
 export async function updateOrderItem(input: UpdateOrderItemInput) {
@@ -450,10 +451,15 @@ export async function updateOrderItem(input: UpdateOrderItemInput) {
 
     const updateResult = await client.query(
       `UPDATE order_items
-       SET quantity = $1
-       WHERE id = $2
-       RETURNING *`,
-      [input.quantity, input.itemId],
+      SET
+        quantity = $1,
+        observations = CASE
+          WHEN $2::text IS NULL THEN observations
+          ELSE NULLIF($2, '')
+        END
+      WHERE id = $3
+      RETURNING *`,
+      [input.quantity, input.observations ?? null, input.itemId],
     );
 
     await client.query('COMMIT');

@@ -2,6 +2,7 @@ import { Router } from 'express';
 
 import {
   postOrderItemController,
+  putOrderItemController,
   cancelOrderController,
   deactivateTableController,
   getOrderController,
@@ -76,6 +77,12 @@ router.patch(
   '/:id/cancel',
   authorizeRoles('admin', 'attendant'),
   cancelOrderController,
+);
+
+router.put(
+  '/:id/items/:itemId',
+  authorizeRoles(...permissions.orders.create),
+  putOrderItemController,
 );
 
 export { router as ordersRoutes };
