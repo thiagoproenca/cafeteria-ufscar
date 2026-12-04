@@ -82,6 +82,18 @@ export async function insertOrder(input: CreateOrderInput) {
     );
 
     const order = orderResult.rows[0];
+
+    await client.query(
+      `INSERT INTO order_status_history (
+        order_id,
+        previous_status,
+        new_status,
+        changed_by
+      )
+      VALUES ($1, NULL, 'open', $2)`,
+      [order.id, input.createdBy],
+    );
+
     const createdItems = [];
 
     // Cria cada item e registra uma fotografia de sua receita.
@@ -721,8 +733,18 @@ export async function transitionOrderStatus(
         createdBy,
       );
 
-      await client.query('COMMIT');
+      await client.query(
+        `INSERT INTO order_status_history (
+          order_id,
+          previous_status,
+          new_status,
+          changed_by
+        )
+        VALUES ($1, $2, $3, $4)`,
+        [orderId, currentStatus, newStatus, createdBy],
+      );
 
+      await client.query('COMMIT');
       return updatedOrder;
     }
 
@@ -733,6 +755,17 @@ export async function transitionOrderStatus(
        WHERE id = $2
        RETURNING *`,
       [newStatus, orderId],
+    );
+
+    await client.query(
+      `INSERT INTO order_status_history (
+        order_id,
+        previous_status,
+        new_status,
+        changed_by
+      )
+      VALUES ($1, $2, $3, $4)`,
+      [orderId, currentStatus, newStatus, createdBy],
     );
 
     await client.query('COMMIT');
@@ -883,6 +916,17 @@ export async function cancelOrder(input: CancelOrderInput) {
        WHERE id = $1
        RETURNING *`,
       [input.orderId],
+    );
+
+    await client.query(
+      `INSERT INTO order_status_history (
+        order_id,
+        previous_status,
+        new_status,
+        changed_by
+      )
+      VALUES ($1, $2, 'cancelled', $3)`,
+      [input.orderId, order.status, input.cancelledBy],
     );
 
     await client.query('COMMIT');
