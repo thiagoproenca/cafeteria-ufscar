@@ -3,17 +3,17 @@ export const permissions = {
   users: ['admin'],
 
   ingredients: {
-    read: ['admin', 'attendant', 'kitchen'],
+    read: ['admin'],
     manage: ['admin'],
   },
 
   inventory: {
-    read: ['admin', 'attendant', 'kitchen'],
+    read: ['admin'],
     manage: ['admin'],
   },
 
   products: {
-    read: ['admin', 'attendant', 'kitchen'],
+    read: ['admin', 'attendant'],
     manage: ['admin'],
   },
 

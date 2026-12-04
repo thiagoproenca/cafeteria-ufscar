@@ -61,7 +61,13 @@ function Shell({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const route = ROUTES.find((r) => r.path === path);
   const allowed = !!route && can(user.role, route.area);
 
-  const stock = usePolling(getIngredients, 30000);
+  const hasStockAccess = can(user.role, 'stock');
+
+  const stock = usePolling(
+    () => hasStockAccess ? getIngredients() : Promise.resolve([]),
+    hasStockAccess ? 30000 : 0,
+  );
+  
   const low = (stock.data ?? []).filter((i) => i.is_active && num(i.current_quantity) <= num(i.minimum_quantity));
 
   useEffect(() => { if (!allowed) navigate(homePath(user.role)); }, [allowed, user.role]);
