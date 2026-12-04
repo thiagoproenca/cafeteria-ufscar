@@ -1,4 +1,3 @@
-
 import { http } from './http';
 
 export type Period = 'day' | 'month';
@@ -9,6 +8,17 @@ export interface PaymentMethodSummary {
   percentage: number;
 }
 
+export interface ProductSalesSummary {
+  productName: string;
+  quantity: number;
+}
+
+export interface HourlySalesSummary {
+  hour: number;
+  label: string;
+  orderCount: number;
+}
+
 export interface SalesReport {
   startDate: string;
   endDate: string;
@@ -16,6 +26,8 @@ export interface SalesReport {
   revenue: number;
   averageTicket: number;
   paymentMethods: PaymentMethodSummary[];
+  productSales: ProductSalesSummary[];
+  hourlySales: HourlySalesSummary[];
 }
 
 export async function loadSalesData(

@@ -126,6 +126,39 @@ export default function ReportsPage() {
     text: `${brl(payment.amount)} · ${payment.percentage.toFixed(2).replace('.', ',')}%`,
   })) ?? [];
 
+  const productRows: Row[] = report?.productSales.map((product) => ({
+    label: product.productName,
+    value: Number(product.quantity),
+    text: `${product.quantity} un.`,
+  })) ?? [];
+
+  const hourlyRows: Row[] = report?.hourlySales.map((item) => ({
+    label: item.label,
+    value: Number(item.orderCount),
+    text: `${item.orderCount} pedido(s)`,
+  })) ?? [];
+
+  const highestQuantity = Math.max(
+    0,
+    ...productRows.map((row) => row.value),
+  );
+
+  const lowestQuantity = Math.min(
+    ...productRows.map((row) => row.value),
+  );
+
+  const bestProducts = productRows.filter(
+    (row) => row.value === highestQuantity && highestQuantity > 0,
+  );
+
+  const worstProducts = productRows.filter(
+    (row) => row.value === lowestQuantity && lowestQuantity > 0,
+  );
+
+  const peakHour = hourlyRows.length > 0
+    ? [...hourlyRows].sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))[0]
+    : null;
+
   return (
     <>
       <div className="page-head">
@@ -205,6 +238,58 @@ export default function ReportsPage() {
               <p className="muted">
                 Distribuição dos pagamentos aprovados por valor.
               </p>
+            </section>
+          </div>
+
+          <div className="split" style={{ marginTop: 24 }}>
+            <section className="card card-white">
+              <h2>Produtos mais e menos vendidos</h2>
+
+              {bestProducts.length > 0 && worstProducts.length > 0 ? (
+                <>
+                  <div className="kpis">
+                    <div className="kpi">
+                      <span>Mais vendido</span>
+                      <strong>
+                        {bestProducts.map((product) => product.label).join(', ')}
+                      </strong>
+                      <span>{bestProducts[0].text} cada</span>
+                    </div>
+
+                    <div className="kpi">
+                      <span>Menos vendido</span>
+                      <strong>
+                        {worstProducts.map((product) => product.label).join(', ')}
+                      </strong>
+                      <span>{worstProducts[0].text} cada</span>
+                    </div>
+                  </div>
+
+                  <h3 style={{ marginTop: 20 }}>Vendas por produto</h3>
+                  <Bars rows={productRows} peak />
+                </>
+              ) : (
+                <p className="muted">Sem vendas de produtos no período.</p>
+              )}
+            </section>
+
+            <section className="card card-white">
+              <h2>Horários de maior movimento</h2>
+
+              {peakHour ? (
+                <>
+                  <div className="kpi" style={{ marginBottom: 20 }}>
+                    <span>Horário de pico</span>
+                    <strong>{peakHour.label}</strong>
+                    <span>{peakHour.text}</span>
+                  </div>
+
+                  <h3>Pedidos por horário</h3>
+                  <Bars rows={hourlyRows} peak />
+                </>
+              ) : (
+                <p className="muted">Sem pedidos concluídos no período.</p>
+              )}
             </section>
           </div>
         </>

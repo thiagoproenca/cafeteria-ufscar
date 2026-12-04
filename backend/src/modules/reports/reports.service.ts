@@ -31,5 +31,8 @@ export async function getSalesReport(
     revenue,
     averageTicket: orderCount > 0 ? revenue / orderCount : 0,
     paymentMethods: summary.payment_methods,
+    productSales: summary.product_sales,
+    hourlySales: summary.hourly_sales,
   };
 }
+  
