@@ -1,87 +1,211 @@
-import { useMemo, useState } from 'react';
-import { ErrorBox, Loading, Segmented } from '../../components/ui';
-import { usePolling } from '../../hooks/usePolling';
-import { loadSalesData, type Period } from '../../services/reports';
-import { brl, num } from '../../lib/format';
 
-interface Row { label: string; value: number; text: string }
-const pad = (n: number) => String(n).padStart(2, '0');
+import { useState } from 'react';
+import { ErrorBox, Loading, Button } from '../../components/ui';
+import { loadSalesData, type SalesReport } from '../../services/reports';
+import { brl } from '../../lib/format';
 
-function Bars({ rows, peak }: { rows: Row[]; peak?: boolean }) {
-  const max = Math.max(1, ...rows.map((r) => r.value));
-  const top = Math.max(0, ...rows.map((r) => r.value));
-  if (rows.length === 0) return <p className="muted">Sem vendas no período.</p>;
+interface Row {
+  label: string;
+  value: number;
+  text: string;
+}
+
+function formatDateInput(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 8);
+
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 4) {
+    return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+  }
+
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+}
+
+function parseBrazilianDate(value: string): string | null {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value);
+
+  if (!match) return null;
+
+  const [, day, month, year] = match;
+  const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
+
+  if (
+    date.getUTCFullYear() !== Number(year) ||
+    date.getUTCMonth() !== Number(month) - 1 ||
+    date.getUTCDate() !== Number(day)
+  ) {
+    return null;
+  }
+
+  return `${year}-${month}-${day}`;
+}
+
+function addOneDay(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + 1));
+
+  return [
+    date.getUTCFullYear(),
+    String(date.getUTCMonth() + 1).padStart(2, '0'),
+    String(date.getUTCDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+function Bars({ rows, peak = false }: { rows: Row[]; peak?: boolean }) {
+  const max = Math.max(1, ...rows.map((row) => row.value));
+  const highest = Math.max(0, ...rows.map((row) => row.value));
+
+  if (!rows.length) {
+    return <p className="muted">Sem dados no período.</p>;
+  }
+
   return (
     <div>
-      {rows.map((r) => (
-        <div key={r.label} className={`hbar ${peak && r.value === top && top > 0 ? 'peak' : ''}`}>
-          <span>{r.label}</span><div className="bar"><i style={{ width: `${(r.value / max) * 100}%` }} /></div><b>{r.text}</b>
+      {rows.map((row) => (
+        <div
+          key={row.label}
+          className={`hbar ${peak && row.value === highest && row.value > 0 ? 'peak' : ''}`}
+        >
+          <span>{row.label}</span>
+          <div className="bar">
+            <i style={{ width: `${(row.value / max) * 100}%` }} />
+          </div>
+          <b>{row.text}</b>
         </div>
       ))}
     </div>
   );
 }
 
+const paymentLabels: Record<string, string> = {
+  cash: 'Dinheiro',
+  pix: 'Pix',
+  card: 'Cartão',
+};
+
 export default function ReportsPage() {
-  const [period, setPeriod] = useState<Period>('day');
-  const sales = usePolling(() => loadSalesData(period), 0, [period]);
+  const [startDate, setStartDate] = useState('04/12/2026');
+  const [endDate, setEndDate] = useState('04/12/2026');
+  const [report, setReport] = useState<SalesReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const view = useMemo(() => {
-    if (!sales.data) return null;
-    const { orders, details } = sales.data;
-    const revenue = orders.reduce((s, o) => s + num(o.total), 0);
+  async function generateReport() {
+    const start = parseBrazilianDate(startDate);
+    const end = parseBrazilianDate(endDate);
 
-    const byPeriod = new Map<string, number>();
-    const hours = new Map<number, number>();
-    orders.forEach((o) => {
-      const d = new Date(o.created_at);
-      const key = period === 'day' ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
-      byPeriod.set(key, (byPeriod.get(key) ?? 0) + num(o.total));
-      hours.set(d.getHours(), (hours.get(d.getHours()) ?? 0) + 1);
-    });
-    const periods: Row[] = [...byPeriod.entries()].sort().map(([k, v]) => ({
-      label: period === 'day' ? `${k.slice(8)}/${k.slice(5, 7)}`
-        : new Date(Number(k.slice(0, 4)), Number(k.slice(5, 7)) - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
-      value: v, text: brl(v),
-    }));
+    if (!start || !end || start > end) {
+      setError('Informe um intervalo válido no formato dd/mm/aaaa.');
+      return;
+    }
 
-    const items = new Map<string, number>();
-    details.forEach((o) => o.items.filter((i) => !i.is_cancelled).forEach((i) => items.set(i.product_name, (items.get(i.product_name) ?? 0) + i.quantity)));
-    const top: Row[] = [...items.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([label, value]) => ({ label, value, text: `${value} un` }));
+    setLoading(true);
+    setError('');
 
-    const peaks: Row[] = Array.from({ length: 14 }, (_, i) => i + 7).map((h) => ({
-      label: `${pad(h)}h`, value: hours.get(h) ?? 0, text: String(hours.get(h) ?? 0),
-    }));
-    return { count: orders.length, revenue, ticket: orders.length ? revenue / orders.length : 0, periods, top, peaks };
-  }, [sales.data, period]);
+    try {
+      const data = await loadSalesData(start, addOneDay(end));
+      setReport(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao carregar relatório.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const periods: Row[] = report
+    ? [{
+        label: 'Total do período',
+        value: report.revenue,
+        text: brl(report.revenue),
+      }]
+    : [];
+
+  const paymentRows: Row[] = report?.paymentMethods.map((payment) => ({
+    label: paymentLabels[payment.payment_method] ?? payment.payment_method,
+    value: payment.amount,
+    text: `${brl(payment.amount)} · ${payment.percentage.toFixed(2).replace('.', ',')}%`,
+  })) ?? [];
 
   return (
     <>
       <div className="page-head">
-        <h1>Relatórios</h1>
-        <div style={{ width: 260 }}>
-          <Segmented value={period} onChange={setPeriod} options={[{ value: 'day', label: 'Diário' }, { value: 'month', label: 'Mensal' }]} />
+        <div>
+          <h1>Relatórios</h1>
+          <p className="muted" style={{ marginTop: 6 }}>
+            Acompanhe o desempenho de vendas da cafeteria.
+          </p>
         </div>
       </div>
-      <p className="muted" style={{ marginBottom: 16 }}>
-        {period === 'day' ? 'Últimos 14 dias' : 'Últimos 3 meses'}, considerando pedidos concluídos.
-      </p>
 
-      {sales.loading && <Loading label="Calculando relatórios…" />}
-      {sales.error && <ErrorBox message={sales.error} onRetry={sales.reload} />}
-      {view && !sales.loading && (
+      <section className="card card-white" style={{ marginBottom: 24 }}>
+        <h2>Período de análise</h2>
+
+        <div className="row">
+          <label className="field">
+            Data inicial
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="dd/mm/aaaa"
+              maxLength={10}
+              value={startDate}
+              onChange={(event) => setStartDate(formatDateInput(event.target.value))}
+            />
+          </label>
+
+          <label className="field">
+            Data final
+            <input
+              type="text"
+              inputMode="numeric"
+              placeholder="dd/mm/aaaa"
+              maxLength={10}
+              value={endDate}
+              onChange={(event) => setEndDate(formatDateInput(event.target.value))}
+            />
+          </label>
+
+          <Button onClick={generateReport} disabled={loading}>
+            Gerar relatório
+          </Button>
+        </div>
+      </section>
+
+      {loading && <Loading label="Calculando relatórios..." />}
+      {error && <ErrorBox message={error} onRetry={generateReport} />}
+
+      {report && !loading && (
         <>
           <div className="kpis">
-            <div className="kpi"><span>Faturamento</span><strong>{brl(view.revenue)}</strong></div>
-            <div className="kpi"><span>Pedidos concluídos</span><strong>{view.count}</strong></div>
-            <div className="kpi"><span>Ticket médio</span><strong>{brl(view.ticket)}</strong></div>
+            <div className="kpi">
+              <span>Faturamento total</span>
+              <strong>{brl(report.revenue)}</strong>
+            </div>
+
+            <div className="kpi">
+              <span>Pedidos concluídos</span>
+              <strong>{report.orderCount}</strong>
+            </div>
+
+            <div className="kpi">
+              <span>Ticket médio</span>
+              <strong>{brl(report.averageTicket)}</strong>
+            </div>
           </div>
+
           <div className="split">
-            <section className="card card-white"><h2>Faturamento por {period === 'day' ? 'dia' : 'mês'}</h2><Bars rows={view.periods} /></section>
-            <section className="card card-white"><h2>Itens mais vendidos</h2><Bars rows={view.top} />
-              {sales.data?.sampled && <p className="muted">Calculado sobre os 150 pedidos mais recentes do período.</p>}</section>
-            <section className="card card-white" style={{ gridColumn: '1 / -1' }}><h2>Horários de pico</h2>
-              <p className="muted">Pedidos por hora do dia. O pico fica em azul.</p><Bars rows={view.peaks} peak /></section>
+            <section className="card card-white">
+              <h2>Faturamento no período</h2>
+              <Bars rows={periods} />
+            </section>
+
+            <section className="card card-white">
+              <h2>Formas de pagamento</h2>
+              <Bars rows={paymentRows} />
+              <p className="muted">
+                Distribuição dos pagamentos aprovados por valor.
+              </p>
+            </section>
           </div>
         </>
       )}

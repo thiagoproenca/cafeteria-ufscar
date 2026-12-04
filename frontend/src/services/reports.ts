@@ -1,26 +1,28 @@
-import { getOrder, getOrders, type Order, type OrderDetails } from './orders';
+
+import { http } from './http';
 
 export type Period = 'day' | 'month';
-export interface SalesData { orders: Order[]; details: OrderDetails[]; sampled: boolean }
 
-const DETAIL_LIMIT = 150;
+export interface PaymentMethodSummary {
+  payment_method: 'cash' | 'pix' | 'card';
+  amount: number;
+  percentage: number;
+}
 
-/**
- * A API ainda não tem endpoint de relatórios. Faturamento, ticket e horários saem da listagem
- * (que já traz total e data); "mais vendidos" usa os itens dos pedidos mais recentes do período.
- */
-export async function loadSalesData(period: Period): Promise<SalesData> {
-  const since = new Date();
-  if (period === 'day') since.setDate(since.getDate() - 13); else since.setMonth(since.getMonth() - 2, 1);
-  since.setHours(0, 0, 0, 0);
+export interface SalesReport {
+  startDate: string;
+  endDate: string;
+  orderCount: number;
+  revenue: number;
+  averageTicket: number;
+  paymentMethods: PaymentMethodSummary[];
+}
 
-  const all = await getOrders('completed');
-  const orders = all.filter((o) => new Date(o.created_at) >= since);
-  const recent = orders.slice(0, DETAIL_LIMIT);
+export async function loadSalesData(
+  startDate: string,
+  endDate: string,
+): Promise<SalesReport> {
+  const params = new URLSearchParams({ startDate, endDate });
 
-  const details: OrderDetails[] = [];
-  for (let i = 0; i < recent.length; i += 8) {
-    details.push(...(await Promise.all(recent.slice(i, i + 8).map((o) => getOrder(o.id)))));
-  }
-  return { orders, details, sampled: orders.length > recent.length };
+  return http<SalesReport>(`/api/reports/sales?${params.toString()}`);
 }

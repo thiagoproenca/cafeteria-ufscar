@@ -11,6 +11,7 @@ import { ordersRoutes } from './modules/orders/orders.routes.js';
 import { orderItemsRoutes } from './modules/orders/order-items.routes.js';
 import { paymentsRoutes } from './modules/payments/payments.routes.js';
 import { totemRoutes } from './modules/orders/totem.routes.js';
+import { reportsRoutes } from './modules/reports/reports.routes.js';
 
 const app = express();
 
@@ -28,6 +29,7 @@ app.use('/api/orders', ordersRoutes);
 app.use('/api/orders', orderItemsRoutes);
 app.use('/api/payments', paymentsRoutes);
 app.use('/api/totem', totemRoutes);
+app.use('/api/reports', reportsRoutes);
 
 // rota de verificação
 app.get('/health', (_req, res) => {
